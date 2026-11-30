@@ -15,9 +15,17 @@ Viết bằng Swift + AppKit trong một file duy nhất, không có dependency.
 - Vào lỗ xong sẽ tự tạo lỗ mới ở vị trí ngẫu nhiên.
 - **Chuột phải** (hoặc Ctrl+click): xem thống kê, đổi chế độ, chơi lỗ mới, thoát game.
 
+### Par và thống kê
+
+Mỗi lỗ có **par** (số gậy chuẩn), hiện lên lúc bắt đầu lỗ và trong menu. Par bằng số cú lăn full lực cần để tới lỗ cộng 1 cú cuối, cộng thêm 1 nếu có vật cản: Classic là par 2, Advanced par 3, Long trail par 3–5.
+
+Vào lỗ xong, game báo kết quả theo par: **Eagle** (−2), **Birdie** (−1), **Par**, **Bogey** (+1), **Double bogey** (+2)…
+
+Mỗi chế độ có thống kê riêng và được lưu lại khi thoát game: số lỗ đã chơi, trung bình gậy, tổng điểm so với par, kết quả tốt nhất và số hole in one. Muốn chơi lại từ đầu thì chọn **Xoá thống kê** trong menu.
+
 ## Chế độ chơi
 
-Đổi chế độ trong menu chuột phải. Game nhớ chế độ đã chọn cho lần mở sau, và thống kê được tính lại từ đầu mỗi khi đổi chế độ.
+Đổi chế độ trong menu chuột phải. Game nhớ chế độ đã chọn cho lần mở sau.
 
 | Chế độ | Mô tả |
 | --- | --- |

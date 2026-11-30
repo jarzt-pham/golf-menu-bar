@@ -13,6 +13,36 @@ enum GameMode: Int, CaseIterable {
     }
 }
 
+/// Tên kết quả một lỗ theo số gậy so với par (Birdie, Bogey…).
+func scoreName(overPar diff: Int) -> String {
+    switch diff {
+    case ...(-3): return "Albatross"
+    case -2: return "Eagle"
+    case -1: return "Birdie"
+    case 0: return "Par"
+    case 1: return "Bogey"
+    case 2: return "Double bogey"
+    default: return "+\(diff)"
+    }
+}
+
+/// Thống kê của một chế độ, lưu lại giữa các lần mở game.
+struct ModeStats: Codable {
+    var holes = 0
+    var strokes = 0
+    var par = 0                 // tổng par của các lỗ đã chơi
+    var holesInOne = 0
+    var best: Int?              // kết quả tốt nhất trên một lỗ, tính theo số gậy so với par
+
+    mutating func record(strokes holeStrokes: Int, par holePar: Int) {
+        holes += 1
+        strokes += holeStrokes
+        par += holePar
+        if holeStrokes == 1 { holesInOne += 1 }
+        best = min(best ?? .max, holeStrokes - holePar)
+    }
+}
+
 /// Mỗi lỗ ở mode Advanced có đúng một vật cản.
 private enum Obstacle {
     /// Đá: lăn chậm vào thì bật ngược lại, đủ nhanh thì nảy qua.
@@ -54,12 +84,7 @@ final class GolfView: NSView {
     private static let shotButtonWidth: CGFloat = 20
 
     var mode = GameMode.classic {
-        didSet {
-            holesPlayed = 0
-            totalStrokes = 0
-            holesInOne = 0
-            newHole()
-        }
+        didSet { newHole() }
     }
 
     private var phase = Phase.aiming
@@ -88,11 +113,10 @@ final class GolfView: NSView {
     private var messageTime: CGFloat = 0
 
     private(set) var strokes = 0
-    private(set) var holesPlayed = 0
-    private(set) var totalStrokes = 0
-    private(set) var holesInOne = 0
+    private(set) var par = 0
 
     var onMenuRequest: (() -> Void)?
+    var onHoleFinished: ((_ strokes: Int, _ par: Int) -> Void)?
 
     private var timer: Timer?
     private var lastTick: CFTimeInterval = 0
@@ -171,13 +195,16 @@ final class GolfView: NSView {
         }
         ballX = courseLength - 28   // chừa chỗ cho gậy vung ngược ra sau
         obstacle = mode == .advanced ? makeObstacle() : nil
+        // Par = số cú lăn full lực cần để tới lỗ + 1 cú cuối, thêm 1 nếu có vật cản.
+        let rollReach = maxSpeed * maxSpeed / (2 * friction)
+        par = 1 + Int((abs(ballX - holeX) / rollReach).rounded(.up)) + (obstacle == nil ? 0 : 1)
         ballY = 0
         velocity = 0
         airborne = false
         strokes = 0
-        message = nil
         prepareShot()
         cameraX = cameraTarget
+        show("Par \(par)", for: 1)
     }
 
     private func makeObstacle() -> Obstacle {
@@ -245,6 +272,8 @@ final class GolfView: NSView {
     private func show(_ text: String, for seconds: CGFloat) {
         message = text
         messageTime = seconds
+        needsDisplay = true
+        startTimer()   // để thông báo tự tắt kể cả khi game đang đứng yên
     }
 
     // MARK: - Loop
@@ -312,10 +341,8 @@ final class GolfView: NSView {
         case .sinking:
             phaseTime += dt
             if phaseTime >= 0.3 {
-                holesPlayed += 1
-                totalStrokes += strokes
-                if strokes == 1 { holesInOne += 1 }
-                show(strokes == 1 ? "Hole in one! 🎉" : "Vào lỗ: \(strokes) gậy", for: 1.8)
+                onHoleFinished?(strokes, par)
+                show(strokes == 1 ? "Hole in one! 🎉" : "\(scoreName(overPar: strokes - par)) · \(strokes) gậy", for: 1.8)
                 phase = .celebrating
                 phaseTime = 0
             }
@@ -624,6 +651,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let modeKey = "mode"
     private var statusItem: NSStatusItem!
     private var golfView: GolfView!
+    private var stats = ModeStats()      // của chế độ đang chơi
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: GolfView.totalWidth)
@@ -631,18 +659,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         golfView = GolfView(frame: NSRect(x: 0, y: 0, width: GolfView.totalWidth, height: NSStatusBar.system.thickness))
         golfView.autoresizingMask = [.width, .height]
         golfView.onMenuRequest = { [weak self] in self?.showMenu() }
+        golfView.onHoleFinished = { [weak self] strokes, par in
+            guard let self else { return }
+            stats.record(strokes: strokes, par: par)
+            saveStats()
+        }
         button.addSubview(golfView)
-        golfView.mode = GameMode(rawValue: UserDefaults.standard.integer(forKey: modeKey)) ?? .classic
+        setMode(GameMode(rawValue: UserDefaults.standard.integer(forKey: modeKey)) ?? .classic)
+    }
+
+    // MARK: - Thống kê (mỗi chế độ một bản, lưu trong UserDefaults)
+
+    private func statsKey(_ mode: GameMode) -> String { "stats.\(mode.rawValue)" }
+
+    private func setMode(_ mode: GameMode) {
+        let saved = UserDefaults.standard.data(forKey: statsKey(mode))
+        stats = saved.flatMap { try? JSONDecoder().decode(ModeStats.self, from: $0) } ?? ModeStats()
+        golfView.mode = mode
+    }
+
+    private func saveStats() {
+        guard let data = try? JSONEncoder().encode(stats) else { return }
+        UserDefaults.standard.set(data, forKey: statsKey(golfView.mode))
+    }
+
+    private var statsLines: [String] {
+        guard stats.holes > 0 else { return ["Chưa hoàn thành lỗ nào"] }
+        let average = String(format: "%.1f", Double(stats.strokes) / Double(stats.holes))
+        let overPar = stats.strokes - stats.par
+        let overParText = overPar > 0 ? "+\(overPar)" : overPar < 0 ? "−\(-overPar)" : "±0"
+        var lines = ["Đã chơi: \(stats.holes) lỗ · TB \(average) gậy",
+                     "So với par: \(overParText)" + (stats.best.map { " · Tốt nhất: \(scoreName(overPar: $0))" } ?? "")]
+        if stats.holesInOne > 0 { lines.append("Hole in one: \(stats.holesInOne)") }
+        return lines
     }
 
     private func showMenu() {
         let menu = NSMenu()
-        let average = golfView.holesPlayed > 0
-            ? String(format: "%.1f", Double(golfView.totalStrokes) / Double(golfView.holesPlayed))
-            : "–"
-        for title in ["Lỗ hiện tại: \(golfView.strokes) gậy",
-                      "Đã hoàn thành: \(golfView.holesPlayed) lỗ (TB \(average) gậy)",
-                      "Hole in one: \(golfView.holesInOne)"] {
+        for title in ["Lỗ hiện tại: par \(golfView.par) · đã đánh \(golfView.strokes) gậy"] + statsLines {
             menu.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
         }
         menu.addItem(.separator())
@@ -659,6 +713,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                 action: nil, keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(withTitle: "Lỗ mới", action: #selector(newHole), keyEquivalent: "n").target = self
+        if stats.holes > 0 {
+            menu.addItem(withTitle: "Xoá thống kê \(golfView.mode.title)", action: #selector(resetStats),
+                         keyEquivalent: "").target = self
+        }
         menu.addItem(withTitle: "Thoát", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         statusItem.menu = menu
@@ -669,10 +727,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func selectMode(_ sender: NSMenuItem) {
         guard let mode = GameMode(rawValue: sender.tag), mode != golfView.mode else { return }
         UserDefaults.standard.set(mode.rawValue, forKey: modeKey)
-        golfView.mode = mode
+        setMode(mode)
     }
 
     @objc private func newHole() { golfView.newHole() }
+
+    @objc private func resetStats() {
+        stats = ModeStats()
+        UserDefaults.standard.removeObject(forKey: statsKey(golfView.mode))
+    }
 }
 
 let app = NSApplication.shared
