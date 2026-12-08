@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build MenuGolf.app (chạy ẩn khỏi Dock, chỉ hiện trên menu bar)
+# Build MenuGolf.app (hidden from the Dock, shown only in the menu bar)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -25,4 +25,4 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-echo "Built $APP — chạy: open $APP"
+echo "Built $APP — run: open $APP"

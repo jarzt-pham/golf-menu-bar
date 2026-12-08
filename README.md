@@ -1,65 +1,65 @@
 # ⛳ Golf Menu Bar
 
-Mini game đánh golf 2D nằm ngay trên menu bar của macOS. Giữ chuột để canh lực, thả ra để vung gậy và đưa bóng vào lỗ.
+A tiny 2D golf game that lives right in your macOS menu bar. Hold the mouse to set the power, release to swing and get the ball into the hole.
 
 ![Preview](docs/preview.png)
 
-Viết bằng Swift + AppKit trong một file duy nhất, không có dependency. App chạy ẩn khỏi Dock, chỉ hiện trên menu bar.
+Written in Swift + AppKit in a single file, with no dependencies. The app is hidden from the Dock and only shows up in the menu bar.
 
-## Cách chơi
+## How to play
 
-- **Giữ chuột trái** lên game: thanh lực chạy qua lại (xanh → vàng → đỏ), gậy kéo ngược ra sau.
-- **Thả chuột**: gậy đánh bóng, bóng lăn chậm dần về phía lỗ.
-- Bóng **lăn qua lỗ đủ chậm** thì rơi vào; lăn quá nhanh sẽ vượt qua lỗ. Khi đó gậy tự quay lại để đánh ngược về.
-- Đánh ra khỏi mép: **+1 gậy**, bóng quay về vị trí cũ.
-- Vào lỗ xong sẽ tự tạo lỗ mới ở vị trí ngẫu nhiên.
-- **Chuột phải** (hoặc Ctrl+click): xem thống kê, đổi chế độ, chơi lỗ mới, thoát game.
+- **Hold the left mouse button** on the game: the power bar sweeps back and forth (green → yellow → red) and the club pulls back.
+- **Release**: the club hits the ball, which rolls and gradually slows down towards the hole.
+- If the ball **rolls over the hole slowly enough**, it drops in; too fast and it rolls past. The club then turns around automatically so you can hit it back.
+- Hitting it off the edge: **+1 stroke**, and the ball returns to where it was.
+- After holing out, a new hole is created at a random position.
+- **Right-click** (or Ctrl+click): view stats, change mode, play a new hole, quit the game.
 
-### Par và thống kê
+### Par and stats
 
-Mỗi lỗ có **par** (số gậy chuẩn), hiện lên lúc bắt đầu lỗ và trong menu. Par bằng số cú lăn full lực cần để tới lỗ cộng 1 cú cuối, cộng thêm 1 nếu có vật cản: Classic là par 2, Advanced par 3, Long trail par 3–5.
+Every hole has a **par** (the expected number of strokes), shown when the hole starts and in the menu. Par equals the number of full-power rolls needed to reach the hole plus 1 final putt, plus 1 more if there is an obstacle: Classic is par 2, Advanced par 3, Long trail par 3–5.
 
-Vào lỗ xong, game báo kết quả theo par: **Eagle** (−2), **Birdie** (−1), **Par**, **Bogey** (+1), **Double bogey** (+2)…
+After holing out, the game shows your result against par: **Eagle** (−2), **Birdie** (−1), **Par**, **Bogey** (+1), **Double bogey** (+2)…
 
-Mỗi chế độ có thống kê riêng và được lưu lại khi thoát game: số lỗ đã chơi, trung bình gậy, tổng điểm so với par, kết quả tốt nhất và số hole in one. Muốn chơi lại từ đầu thì chọn **Xoá thống kê** trong menu.
+Each mode has its own stats, saved when you quit: holes played, average strokes, total score vs par, best result and number of holes in one. To start over, choose **Reset stats** in the menu.
 
-## Chế độ chơi
+## Game modes
 
-Đổi chế độ trong menu chuột phải. Game nhớ chế độ đã chọn cho lần mở sau.
+Change the mode from the right-click menu. The game remembers your choice for next time.
 
-| Chế độ | Mô tả |
+| Mode | Description |
 | --- | --- |
-| **Classic** | Sân vừa khung menu bar, có thể vào lỗ chỉ với 1 gậy. |
-| **Long trail** | Sân dài gấp 2–4 lần, cần nhiều gậy. Camera cuộn theo bóng, góc trên hiển thị `◀ 120m` để chỉ hướng và khoảng cách tới lỗ. |
-| **Advanced** | Mỗi lỗ có đúng một vật cản ngẫu nhiên:<br>🪨 **Đá**: lăn chậm vào thì bóng dội ngược lại, đủ nhanh thì bóng nảy qua. Đánh bổng phải bay cao hơn đỉnh đá, nếu không sẽ đập vào đá.<br>⛰️ **Dốc**: lên dốc bị chậm lại, không đủ lực thì lăn ngược về, qua đỉnh thì xuống dốc nhanh hơn. |
+| **Classic** | The course fits the menu bar slot; a hole in one is possible. |
+| **Long trail** | The course is 2–4 times longer and takes several strokes. The camera follows the ball, and the top corner shows `◀ 120m` to point at the hole and its distance. |
+| **Advanced** | Each hole has exactly one random obstacle:<br>🪨 **Rock**: a slow ball bounces back off it, a fast enough one hops over. A lofted shot must fly higher than the top of the rock, or it hits the rock.<br>⛰️ **Slope**: the ball slows going uphill and rolls back if it lacks power; past the top it speeds up downhill. |
 
 ![Modes](docs/modes.png)
 
-### Đánh bổng
+### Lofted shots
 
-Ở mọi chế độ, bên phải game có một nút nhỏ để chọn kiểu đánh: **đường thẳng = lăn**, **đường cong = bổng**. Bấm nút để đổi kiểu.
+In every mode there is a small button on the right side of the game to choose the shot type: **straight line = roll**, **curve = loft**. Click it to switch.
 
-Khi đánh bổng:
+When lofting:
 
-1. **Giữ chuột** trên sân để canh lực như bình thường.
-2. Trong lúc giữ, **kéo chuột lên/xuống** để nâng hoặc hạ góc bay (15°–75°). Góc hiện cạnh thanh lực, kèm các chấm cho thấy đường bóng bay lên.
-3. **Thả chuột** để đánh.
+1. **Hold the mouse** on the course to set the power as usual.
+2. While holding, **drag up/down** to raise or lower the launch angle (15°–75°). The angle is shown next to the power bar, with dots showing the ball's rising path.
+3. **Release** to hit.
 
-| Góc | Kết quả (lực 100%) |
+| Angle | Result (100% power) |
 | --- | --- |
-| Thấp (~20°) | Bay thấp, chạm đất nảy nhẹ rồi lăn xa. Khó kiểm soát (~300pt). |
-| 45° | Bay xa nhất, nảy 2 nhịp rồi lăn thêm một đoạn ngắn (~385pt). |
-| Cao (~70°) | Bay cao, nảy vài nhịp rồi dừng gần chỗ rơi. Chính xác nhất (~240pt). |
+| Low (~20°) | Flies low, bounces lightly on landing and rolls far. Hard to control (~300pt). |
+| 45° | Flies the farthest, bounces twice and rolls a little further (~385pt). |
+| High (~70°) | Flies high, bounces a few times and stops near where it lands. Most accurate (~240pt). |
 
-Mỗi lần chạm đất, bóng mất bớt tốc độ ngang (`landingGrip`) và nảy lên thấp hơn (`landingBounce`), đến khi đủ yếu thì lăn tiếp.
+Each time it lands, the ball loses some horizontal speed (`landingGrip`) and bounces lower (`landingBounce`), until it is weak enough to roll on.
 
-So sánh: cú lăn full lực đi khoảng 240pt.
+For comparison: a full-power roll travels about 240pt.
 
-![Đánh bổng](docs/loft.png)
+![Lofted shot](docs/loft.png)
 
-## Cài đặt
+## Installation
 
-Yêu cầu: macOS 12 trở lên và Xcode Command Line Tools (`xcode-select --install`).
+Requirements: macOS 12 or later and the Xcode Command Line Tools (`xcode-select --install`).
 
 ```bash
 git clone https://github.com/jarzt-pham/golf-menu-bar.git
@@ -68,24 +68,24 @@ cd golf-menu-bar
 open MenuGolf.app
 ```
 
-Nếu muốn dùng lâu dài, copy vào Applications:
+To keep it around, copy it to Applications:
 
 ```bash
 cp -R MenuGolf.app /Applications/
 open /Applications/MenuGolf.app
 ```
 
-Để game tự mở khi đăng nhập: **System Settings → General → Login Items → +** rồi chọn `MenuGolf.app`.
+To launch the game at login: **System Settings → General → Login Items → +** and pick `MenuGolf.app`.
 
-### Không thấy game trên menu bar?
+### Can't see the game in the menu bar?
 
-- Nếu bạn dùng app quản lý menu bar (Ice, Bartender, Hidden Bar…), app đó có thể ẩn icon mới. Hãy kéo **MenuGolf** sang vùng hiển thị.
-- Trên MacBook có notch, menu bar quá chật cũng có thể làm macOS ẩn bớt icon.
+- If you use a menu bar manager (Ice, Bartender, Hidden Bar…), it may hide new icons. Drag **MenuGolf** into the visible area.
+- On MacBooks with a notch, a crowded menu bar can also make macOS hide some icons.
 
-## Gỡ cài đặt
+## Uninstall
 
-Chuột phải lên game → **Thoát**, rồi xoá `MenuGolf.app`.
+Right-click the game → **Quit**, then delete `MenuGolf.app`.
 
-## Tuỳ chỉnh độ khó
+## Tuning the difficulty
 
-Các thông số nằm ở đầu class `GolfView` trong [`main.swift`](main.swift): `friction` (ma sát), `maxSpeed` (tốc độ tối đa), `captureSpeed` (tốc độ tối đa để bóng còn lọt lỗ), `powerCycle` (tốc độ thanh lực), `slopeGravity` (độ khó của dốc), `hopSpeed` (tốc độ cần để nảy qua đá), `landingGrip` / `landingBounce` (bóng bổng chạm đất còn lăn/nảy bao nhiêu). Sửa xong thì chạy lại `./build.sh`.
+The parameters sit at the top of the `GolfView` class in [`main.swift`](main.swift): `friction`, `maxSpeed` (top speed), `captureSpeed` (highest speed at which the ball still drops in), `powerCycle` (power bar speed), `slopeGravity` (slope difficulty), `hopSpeed` (speed needed to hop over a rock), `landingGrip` / `landingBounce` (how much a lofted ball still rolls/bounces after landing). After editing, run `./build.sh` again.

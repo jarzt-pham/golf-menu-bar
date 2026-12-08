@@ -13,7 +13,7 @@ enum GameMode: Int, CaseIterable {
     }
 }
 
-/// Tên kết quả một lỗ theo số gậy so với par (Birdie, Bogey…).
+/// Name of a hole's result by strokes relative to par (Birdie, Bogey…).
 func scoreName(overPar diff: Int) -> String {
     switch diff {
     case ...(-3): return "Albatross"
@@ -26,13 +26,13 @@ func scoreName(overPar diff: Int) -> String {
     }
 }
 
-/// Thống kê của một chế độ, lưu lại giữa các lần mở game.
+/// Stats for one mode, persisted between launches.
 struct ModeStats: Codable {
     var holes = 0
     var strokes = 0
-    var par = 0                 // tổng par của các lỗ đã chơi
+    var par = 0                 // total par of the holes played
     var holesInOne = 0
-    var best: Int?              // kết quả tốt nhất trên một lỗ, tính theo số gậy so với par
+    var best: Int?              // best result on a single hole, in strokes relative to par
 
     mutating func record(strokes holeStrokes: Int, par holePar: Int) {
         holes += 1
@@ -43,43 +43,43 @@ struct ModeStats: Codable {
     }
 }
 
-/// Mỗi lỗ ở mode Advanced có đúng một vật cản.
+/// Each hole in Advanced mode has exactly one obstacle.
 private enum Obstacle {
-    /// Đá: lăn chậm vào thì bật ngược lại, đủ nhanh thì nảy qua.
+    /// Rock: a slow ball bounces back, a fast enough one hops over.
     case rock(x: CGFloat, width: CGFloat, height: CGFloat)
-    /// Dốc: một ngọn đồi, lên dốc bị chậm lại, không đủ lực thì lăn ngược về.
+    /// Slope: a hill; the ball slows going up and rolls back if it lacks power.
     case hill(start: CGFloat, width: CGFloat, height: CGFloat)
 }
 
-/// Toàn bộ game vẽ trong một view nằm trên status item của menu bar.
-/// Giữ chuột trái để canh lực (thanh lực chạy qua lại), thả ra để đánh.
-/// Chuột phải (hoặc Ctrl+click) để mở menu.
-/// Sân (course) có thể dài hơn view; camera cuộn theo bóng.
+/// The whole game is drawn in one view inside the menu bar status item.
+/// Hold the left mouse button to set power (the power bar sweeps back and forth), release to swing.
+/// Right-click (or Ctrl+click) opens the menu.
+/// The course can be longer than the view; the camera follows the ball.
 final class GolfView: NSView {
     private enum Phase { case aiming, charging, swinging, rolling, sinking, celebrating }
 
     private let ballRadius: CGFloat = 3
     private let groundY: CGFloat = 4
-    private let friction: CGFloat = 140        // pt/s² giảm tốc khi lăn
-    private let maxSpeed: CGFloat = 260        // pt/s ở lực 100%
-    private let captureSpeed: CGFloat = 80     // lăn qua lỗ chậm hơn mức này thì rơi vào
+    private let friction: CGFloat = 140        // pt/s² deceleration while rolling
+    private let maxSpeed: CGFloat = 260        // pt/s at 100% power
+    private let captureSpeed: CGFloat = 80     // rolling over the hole slower than this drops it in
     private let maxBackswing: CGFloat = 1.3    // radian
     private let swingSpeed: CGFloat = 14       // radian/s
-    private let powerCycle: CGFloat = 0.9      // giây để thanh lực chạy 0 → 100%
-    private let slopeGravity: CGFloat = 400    // gia tốc do dốc = slopeGravity × độ dốc
-    private let gravity: CGFloat = 600         // khi bóng bay qua đá
-    private let hopSpeed: CGFloat = 110        // tốc độ tối thiểu để nảy qua đá
-    private let hopLift: CGFloat = 100         // vận tốc bật lên khi nảy qua đá
-    private let rockBounce: CGFloat = 0.5      // giữ lại bao nhiêu tốc độ khi dội lại từ đá
-    private let loftSpeed: CGFloat = 300       // tốc độ bay của cú bổng ở lực 100%
-    private let loftGravity: CGFloat = 300     // trọng lực "thật" của cú bổng (độ cao được thu nhỏ khi vẽ)
-    private let loftAngles: ClosedRange<CGFloat> = 15...75   // góc bay, độ
-    private let landingGrip: CGFloat = 0.7     // giữ lại bao nhiêu tốc độ ngang mỗi lần cú bổng chạm đất
-    private let landingBounce: CGFloat = 0.3   // tốc độ nảy lên = tốc độ rơi × hệ số này
-    private let minBounceSpeed: CGFloat = 15   // nảy yếu hơn mức này (đơn vị "thật") thì bắt đầu lăn
-    private let angleDragSensitivity: CGFloat = 0.5          // độ / pt kéo chuột
+    private let powerCycle: CGFloat = 0.9      // seconds for the power bar to go 0 → 100%
+    private let slopeGravity: CGFloat = 400    // slope acceleration = slopeGravity × gradient
+    private let gravity: CGFloat = 600         // while the ball hops over a rock
+    private let hopSpeed: CGFloat = 110        // minimum speed to hop over a rock
+    private let hopLift: CGFloat = 100         // upward velocity when hopping over a rock
+    private let rockBounce: CGFloat = 0.5      // fraction of speed kept when bouncing off a rock
+    private let loftSpeed: CGFloat = 300       // launch speed of a lofted shot at 100% power
+    private let loftGravity: CGFloat = 300     // "real" gravity of a lofted shot (height is scaled down when drawn)
+    private let loftAngles: ClosedRange<CGFloat> = 15...75   // launch angle, degrees
+    private let landingGrip: CGFloat = 0.7     // fraction of horizontal speed kept each time a lofted shot lands
+    private let landingBounce: CGFloat = 0.3   // bounce speed = falling speed × this factor
+    private let minBounceSpeed: CGFloat = 15   // bounces weaker than this ("real" units) turn into rolling
+    private let angleDragSensitivity: CGFloat = 0.5          // degrees per pt of mouse drag
 
-    /// Bề ngang phần sân (chưa tính nút chọn kiểu đánh bên phải).
+    /// Width of the course area (excluding the shot-type button on the right).
     static let courseWidth: CGFloat = 220
     private static let shotButtonWidth: CGFloat = 20
 
@@ -92,16 +92,16 @@ final class GolfView: NSView {
     private var obstacle: Obstacle?
     private var holeX: CGFloat = 0
     private var ballX: CGFloat = 0
-    private var ballY: CGFloat = 0             // đáy bóng cao hơn mặt cỏ gốc bao nhiêu
-    private var velocity: CGFloat = 0          // có dấu: âm = sang trái
+    private var ballY: CGFloat = 0             // height of the ball's bottom above the base turf
+    private var velocity: CGFloat = 0          // signed: negative = to the left
     private var verticalVelocity: CGFloat = 0
     private var airborne = false
     private var flightGravity: CGFloat = 0
-    private var loftSelected = false           // người chơi chọn đánh bổng
-    private var hoppingRock = false            // đang nảy qua đá (đường bay đã được tính để vượt đá)
-    private var loftAngle: CGFloat = 45        // độ, giữ nguyên giữa các cú
+    private var loftSelected = false           // player chose a lofted shot
+    private var hoppingRock = false            // hopping over a rock (trajectory computed to clear it)
+    private var loftAngle: CGFloat = 45        // degrees, kept between shots
     private var shotStartX: CGFloat = 0
-    private var direction: CGFloat = -1        // hướng về phía lỗ
+    private var direction: CGFloat = -1        // direction towards the hole
     private var clubX: CGFloat = 0
     private var clubBaseY: CGFloat = 0
     private var clubAngle: CGFloat = 0
@@ -130,7 +130,7 @@ final class GolfView: NSView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    /// Sân + nút chọn kiểu đánh bên phải.
+    /// Course + shot-type button on the right.
     static let totalWidth = courseWidth + shotButtonWidth
 
     private var shotButtonRect: NSRect {
@@ -140,7 +140,7 @@ final class GolfView: NSView {
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         removeAllToolTips()
-        addToolTip(shotButtonRect, owner: "Bấm để đổi kiểu đánh: lăn ↔ bổng" as NSString, userData: nil)
+        addToolTip(shotButtonRect, owner: "Click to switch shot type: roll ↔ loft" as NSString, userData: nil)
     }
 
     // MARK: - Input
@@ -162,8 +162,8 @@ final class GolfView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        // Kéo lên = bay cao hơn. Dùng deltaY (chuyển động chuột) thay vì vị trí con trỏ
-        // vì menu bar nằm sát mép trên màn hình, con trỏ không lên cao hơn được.
+        // Drag up = higher. Use deltaY (mouse movement) instead of the cursor position
+        // because the menu bar sits at the top edge of the screen, so the cursor can't go higher.
         guard phase == .charging, loftSelected else { return }
         let angle = loftAngle - event.deltaY * angleDragSensitivity
         loftAngle = min(max(angle, loftAngles.lowerBound), loftAngles.upperBound)
@@ -193,9 +193,9 @@ final class GolfView: NSView {
             courseLength = 260
             holeX = .random(in: 16...60)
         }
-        ballX = courseLength - 28   // chừa chỗ cho gậy vung ngược ra sau
+        ballX = courseLength - 28   // leave room for the backswing
         obstacle = mode == .advanced ? makeObstacle() : nil
-        // Par = số cú lăn full lực cần để tới lỗ + 1 cú cuối, thêm 1 nếu có vật cản.
+        // Par = full-power rolls needed to reach the hole + 1 final putt, +1 if there is an obstacle.
         let rollReach = maxSpeed * maxSpeed / (2 * friction)
         par = 1 + Int((abs(ballX - holeX) / rollReach).rounded(.up)) + (obstacle == nil ? 0 : 1)
         ballY = 0
@@ -234,26 +234,26 @@ final class GolfView: NSView {
         rockSpan.map { x + ballRadius > $0.lowerBound && x - ballRadius < $0.upperBound } ?? false
     }
 
-    /// Đẩy bóng ra mép đá phía nó lao tới và dội ngược lại.
+    /// Push the ball out to the rock edge it hit and bounce it back.
     private func bounceOffRock(_ rock: ClosedRange<CGFloat>) {
         ballX = velocity > 0 ? rock.lowerBound - ballRadius : rock.upperBound + ballRadius
         velocity = -velocity * rockBounce
     }
 
     private var cameraTarget: CGFloat {
-        // Bóng nằm ở 3/4 view về phía ngược hướng đánh, chừa chỗ nhìn đường bóng đi.
+        // Keep the ball at 3/4 of the view opposite the shot direction, leaving room to see its path.
         let target = ballX - Self.courseWidth * (0.5 - 0.25 * direction)
         return min(max(target, 0), max(0, courseLength - Self.courseWidth))
     }
 
-    /// Cú bổng: tính bằng vật lý thật, chỉ thu nhỏ chiều cao để cú cao nhất vừa menu bar.
+    /// Lofted shot: real physics, with only the height scaled so the highest shot fits the menu bar.
     private var loftHeightScale: CGFloat {
         let maxHeight = min(12, bounds.height - groundY - ballRadius * 2 - 2)
         let highestPeak = pow(loftSpeed * sin(loftAngles.upperBound * .pi / 180), 2) / (2 * loftGravity)
         return maxHeight / highestPeak
     }
 
-    /// Vận tốc ngang (không dấu) và vận tốc đứng (đã thu nhỏ) của cú bổng.
+    /// Horizontal (unsigned) and vertical (scaled) velocity of a lofted shot.
     private func loftLaunch(strength: CGFloat) -> (horizontal: CGFloat, vertical: CGFloat) {
         let theta = loftAngle * .pi / 180
         let speed = strength * loftSpeed
@@ -273,7 +273,7 @@ final class GolfView: NSView {
         message = text
         messageTime = seconds
         needsDisplay = true
-        startTimer()   // để thông báo tự tắt kể cả khi game đang đứng yên
+        startTimer()   // so the message hides itself even while the game is idle
     }
 
     // MARK: - Loop
@@ -319,12 +319,12 @@ final class GolfView: NSView {
         case .swinging:
             clubAngle -= swingSpeed * dt
             if clubAngle <= 0 {
-                // Gậy chạm bóng.
+                // Club hits the ball.
                 strokes += 1
                 shotStartX = ballX
                 let strength = max(power, 0.04)
                 if loftSelected {
-                    // Góc thấp: bay thấp, chạm đất còn lăn xa. Góc cao: bay cao, nảy vài nhịp rồi dừng gần chỗ rơi.
+                    // Low angle: flies low and rolls far after landing. High angle: flies high, bounces a few times and stops near the landing spot.
                     let launch = loftLaunch(strength: strength)
                     velocity = direction * launch.horizontal
                     takeOff(lift: launch.vertical, gravity: loftGravity * loftHeightScale)
@@ -342,7 +342,7 @@ final class GolfView: NSView {
             phaseTime += dt
             if phaseTime >= 0.3 {
                 onHoleFinished?(strokes, par)
-                show(strokes == 1 ? "Hole in one! 🎉" : "\(scoreName(overPar: strokes - par)) · \(strokes) gậy", for: 1.8)
+                show(strokes == 1 ? "Hole in one! 🎉" : "\(scoreName(overPar: strokes - par)) · \(strokes) strokes", for: 1.8)
                 phase = .celebrating
                 phaseTime = 0
             }
@@ -382,7 +382,7 @@ final class GolfView: NSView {
         }
         if leftCourse() { return }
 
-        // Dừng hẳn khi hết vận tốc và ma sát đủ giữ bóng trên dốc.
+        // Stop once velocity is gone and friction can hold the ball on the slope.
         if velocity == 0 && abs(slopeAccel) <= friction {
             if abs(ballX - holeX) < 4 { sink() } else { prepareShot() }
         }
@@ -400,7 +400,7 @@ final class GolfView: NSView {
         ballX += velocity * dt
         verticalVelocity -= flightGravity * dt
         ballY += verticalVelocity * dt
-        // Cú bổng thấp hơn đỉnh đá thì đập vào đá và dội lại (kể cả khi một frame vượt qua cả viên đá).
+        // A lofted shot lower than the rock's top hits it and bounces back (even if one frame skips past the whole rock).
         if !hoppingRock, case let .rock(x, _, height)? = obstacle, let rock = rockSpan, ballY < height,
            overlapsRock(ballX) || (previousX - x) * (ballX - x) < 0 {
             bounceOffRock(rock)
@@ -408,8 +408,8 @@ final class GolfView: NSView {
         let ground = groundHeight(at: ballX)
         if ballY <= ground && !overlapsRock(ballX) {
             ballY = ground
-            // Cú bổng chạm đất: mất bớt tốc độ ngang, nảy lên vài nhịp nhỏ rồi lăn tiếp.
-            // Nảy qua đá thì đáp xuống lăn tiếp luôn.
+            // Lofted shot lands: loses some horizontal speed, bounces a few small times, then rolls on.
+            // After hopping a rock it lands and keeps rolling straight away.
             let rebound = hoppingRock ? 0 : -verticalVelocity * landingBounce
             if !hoppingRock { velocity *= landingGrip }
             if rebound >= minBounceSpeed * loftHeightScale {
@@ -422,7 +422,7 @@ final class GolfView: NSView {
         _ = leftCourse()
     }
 
-    /// Bóng ra khỏi sân: phạt 1 gậy, đặt lại chỗ vừa đánh.
+    /// Ball out of bounds: 1-stroke penalty, placed back where it was hit.
     private func leftCourse() -> Bool {
         guard ballX < ballRadius || ballX > courseLength - ballRadius else { return false }
         strokes += 1
@@ -430,7 +430,7 @@ final class GolfView: NSView {
         ballY = groundHeight(at: ballX)
         velocity = 0
         airborne = false
-        show("Ra ngoài! +1 gậy", for: 1.2)
+        show("Out of bounds! +1 stroke", for: 1.2)
         prepareShot()
         return true
     }
@@ -461,7 +461,7 @@ final class GolfView: NSView {
 
         drawGround(from: max(2, cameraX), to: min(courseLength - 2, cameraX + viewWidth), ink: ink)
 
-        // Đá
+        // Rock
         if case let .rock(x, width, rockHeight)? = obstacle {
             let left = x - width / 2, right = x + width / 2
             let rock = NSBezierPath()
@@ -478,7 +478,7 @@ final class GolfView: NSView {
             rock.stroke()
         }
 
-        // Lỗ + cờ
+        // Hole + flag
         ink.setFill()
         NSBezierPath(ovalIn: NSRect(x: holeX - 5, y: groundY - 1.5, width: 10, height: 3)).fill()
         let poleTop = groundY + flagHeight + 1
@@ -492,7 +492,7 @@ final class GolfView: NSView {
         NSColor.systemRed.setFill()
         flag.fill()
 
-        // Bóng
+        // Ball
         if phase != .celebrating {
             let radius = phase == .sinking ? ballRadius * max(0, 1 - phaseTime / 0.3) : ballRadius
             let centerY = groundY + ballY + ballRadius
@@ -505,7 +505,7 @@ final class GolfView: NSView {
             ball.stroke()
         }
 
-        // Gậy golf
+        // Golf club
         if phase != .sinking && phase != .celebrating {
             let stickLength = max(10, min(16, height - 3 - clubBaseY - 1))
             let pivot = NSPoint(x: clubX, y: clubBaseY + 1 + stickLength)
@@ -516,7 +516,7 @@ final class GolfView: NSView {
             line(from: head, to: NSPoint(x: head.x + direction * 3, y: head.y), width: 2.5)
         }
 
-        // Thanh lực
+        // Power bar
         if phase == .charging {
             let barWidth: CGFloat = 36
             var barX = direction < 0 ? ballX - 6 - barWidth : ballX + 6
@@ -527,7 +527,7 @@ final class GolfView: NSView {
             NSColor(hue: (1 - power) * 0.33, saturation: 0.9, brightness: 0.9, alpha: 1).setFill()
             var filled = barRect
             filled.size.width *= power
-            if direction < 0 { filled.origin.x = barRect.maxX - filled.width }  // đổ ra từ phía bóng
+            if direction < 0 { filled.origin.x = barRect.maxX - filled.width }  // fills from the ball's side
             NSBezierPath(roundedRect: filled, xRadius: 1.5, yRadius: 1.5).fill()
             if loftSelected {
                 drawAimArc(ink: ink)
@@ -542,7 +542,7 @@ final class GolfView: NSView {
 
         NSGraphicsContext.restoreGraphicsState()
 
-        // Lỗ nằm ngoài khung nhìn: chỉ hướng + khoảng cách
+        // Hole is off-screen: show direction + distance
         if holeX < cameraX || holeX > cameraX + viewWidth {
             let meters = Int((abs(holeX - ballX) / 4).rounded())
             let text = NSAttributedString(string: holeX < cameraX ? "◀ \(meters)m" : "\(meters)m ▶", attributes: [
@@ -553,7 +553,7 @@ final class GolfView: NSView {
             text.draw(at: NSPoint(x: x, y: height - text.size().height - 1))
         }
 
-        // Thông báo
+        // Message
         if let message {
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
@@ -569,7 +569,7 @@ final class GolfView: NSView {
         }
     }
 
-    /// Chấm nửa đầu đường bay lên (không lộ điểm rơi), theo góc và lực hiện tại.
+    /// Dots for the first half of the trajectory (without revealing the landing spot), for the current angle and power.
     private func drawAimArc(ink: NSColor) {
         let launch = loftLaunch(strength: max(power, 0.35))
         let gravity = loftGravity * loftHeightScale
@@ -583,7 +583,7 @@ final class GolfView: NSView {
         }
     }
 
-    /// Nút chọn kiểu đánh: đường thẳng = lăn, đường cong = bổng.
+    /// Shot-type button: straight line = roll, curve = loft.
     private func drawShotButton(ink: NSColor) {
         let rect = shotButtonRect.insetBy(dx: 2, dy: 3)
         ink.withAlphaComponent(loftSelected ? 0.28 : 0.12).setFill()
@@ -621,7 +621,7 @@ final class GolfView: NSView {
             ground.line(to: NSPoint(x: x, y: groundY + groundHeight(at: x)))
         }
         if case let .hill(hillStart, width, _)? = obstacle {
-            // Tô nhẹ phần đồi cho dễ thấy
+            // Lightly fill the hill so it stands out
             let hill = NSBezierPath()
             hill.move(to: NSPoint(x: hillStart, y: groundY))
             for step in 0...25 {
@@ -651,7 +651,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let modeKey = "mode"
     private var statusItem: NSStatusItem!
     private var golfView: GolfView!
-    private var stats = ModeStats()      // của chế độ đang chơi
+    private var stats = ModeStats()      // for the current mode
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: GolfView.totalWidth)
@@ -668,7 +668,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setMode(GameMode(rawValue: UserDefaults.standard.integer(forKey: modeKey)) ?? .classic)
     }
 
-    // MARK: - Thống kê (mỗi chế độ một bản, lưu trong UserDefaults)
+    // MARK: - Stats (one per mode, stored in UserDefaults)
 
     private func statsKey(_ mode: GameMode) -> String { "stats.\(mode.rawValue)" }
 
@@ -684,23 +684,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private var statsLines: [String] {
-        guard stats.holes > 0 else { return ["Chưa hoàn thành lỗ nào"] }
+        guard stats.holes > 0 else { return ["No holes completed yet"] }
         let average = String(format: "%.1f", Double(stats.strokes) / Double(stats.holes))
         let overPar = stats.strokes - stats.par
         let overParText = overPar > 0 ? "+\(overPar)" : overPar < 0 ? "−\(-overPar)" : "±0"
-        var lines = ["Đã chơi: \(stats.holes) lỗ · TB \(average) gậy",
-                     "So với par: \(overParText)" + (stats.best.map { " · Tốt nhất: \(scoreName(overPar: $0))" } ?? "")]
+        var lines = ["Played: \(stats.holes) holes · avg \(average) strokes",
+                     "Vs par: \(overParText)" + (stats.best.map { " · Best: \(scoreName(overPar: $0))" } ?? "")]
         if stats.holesInOne > 0 { lines.append("Hole in one: \(stats.holesInOne)") }
         return lines
     }
 
     private func showMenu() {
         let menu = NSMenu()
-        for title in ["Lỗ hiện tại: par \(golfView.par) · đã đánh \(golfView.strokes) gậy"] + statsLines {
+        for title in ["Current hole: par \(golfView.par) · \(golfView.strokes) strokes so far"] + statsLines {
             menu.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
         }
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Chế độ", action: nil, keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Mode", action: nil, keyEquivalent: ""))
         for mode in GameMode.allCases {
             let item = NSMenuItem(title: mode.title, action: #selector(selectMode(_:)), keyEquivalent: "")
             item.target = self
@@ -709,15 +709,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.indentationLevel = 1
             menu.addItem(item)
         }
-        menu.addItem(NSMenuItem(title: "Mẹo: nút bên phải đổi lăn ↔ bổng; khi đánh bổng, giữ + kéo ↕ để chỉnh góc",
+        menu.addItem(NSMenuItem(title: "Tip: the right button switches roll ↔ loft; when lofting, hold + drag ↕ to adjust the angle",
                                 action: nil, keyEquivalent: ""))
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Lỗ mới", action: #selector(newHole), keyEquivalent: "n").target = self
+        menu.addItem(withTitle: "New hole", action: #selector(newHole), keyEquivalent: "n").target = self
         if stats.holes > 0 {
-            menu.addItem(withTitle: "Xoá thống kê \(golfView.mode.title)", action: #selector(resetStats),
+            menu.addItem(withTitle: "Reset \(golfView.mode.title) stats", action: #selector(resetStats),
                          keyEquivalent: "").target = self
         }
-        menu.addItem(withTitle: "Thoát", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
