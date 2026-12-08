@@ -61,6 +61,17 @@ For comparison: a full-power roll travels about 240pt.
 
 Requirements: macOS 12 or later and the Xcode Command Line Tools (`xcode-select --install`).
 
+### Homebrew
+
+```bash
+brew install jarzt-pham/tap/menu-golf
+open $(brew --prefix menu-golf)/MenuGolf.app
+```
+
+Update with `brew upgrade menu-golf`, remove with `brew uninstall menu-golf`.
+
+### From source
+
 ```bash
 git clone https://github.com/jarzt-pham/golf-menu-bar.git
 cd golf-menu-bar
