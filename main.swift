@@ -1,6 +1,22 @@
 import AppKit
 import QuartzCore
 
+/// UI language, chosen from the menu and saved; defaults to the system language.
+enum Language: String, CaseIterable {
+    case en, vi
+
+    var title: String { self == .en ? "English" : "Tiếng Việt" }
+
+    private static let key = "language"
+    static var current: Language = UserDefaults.standard.string(forKey: key).flatMap(Language.init)
+        ?? (Locale.preferredLanguages.first?.hasPrefix("vi") == true ? .vi : .en) {
+        didSet { UserDefaults.standard.set(current.rawValue, forKey: key) }
+    }
+}
+
+/// Text in the current language.
+func tr(_ en: String, _ vi: String) -> String { Language.current == .en ? en : vi }
+
 enum GameMode: Int, CaseIterable {
     case classic, longTrail, advanced
 
@@ -139,8 +155,13 @@ final class GolfView: NSView {
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
+        updateToolTip()
+    }
+
+    func updateToolTip() {
         removeAllToolTips()
-        addToolTip(shotButtonRect, owner: "Click to switch shot type: roll ↔ loft" as NSString, userData: nil)
+        addToolTip(shotButtonRect, owner: tr("Click to switch shot type: roll ↔ loft",
+                                             "Bấm để đổi kiểu đánh: lăn ↔ bổng") as NSString, userData: nil)
     }
 
     // MARK: - Input
@@ -342,7 +363,7 @@ final class GolfView: NSView {
             phaseTime += dt
             if phaseTime >= 0.3 {
                 onHoleFinished?(strokes, par)
-                show(strokes == 1 ? "Hole in one! 🎉" : "\(scoreName(overPar: strokes - par)) · \(strokes) strokes", for: 1.8)
+                show(strokes == 1 ? "Hole in one! 🎉" : "\(scoreName(overPar: strokes - par)) · \(strokes) \(tr("strokes", "gậy"))", for: 1.8)
                 phase = .celebrating
                 phaseTime = 0
             }
@@ -430,7 +451,7 @@ final class GolfView: NSView {
         ballY = groundHeight(at: ballX)
         velocity = 0
         airborne = false
-        show("Out of bounds! +1 stroke", for: 1.2)
+        show(tr("Out of bounds! +1 stroke", "Ra ngoài! +1 gậy"), for: 1.2)
         prepareShot()
         return true
     }
@@ -684,23 +705,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private var statsLines: [String] {
-        guard stats.holes > 0 else { return ["No holes completed yet"] }
+        guard stats.holes > 0 else { return [tr("No holes completed yet", "Chưa hoàn thành lỗ nào")] }
         let average = String(format: "%.1f", Double(stats.strokes) / Double(stats.holes))
         let overPar = stats.strokes - stats.par
         let overParText = overPar > 0 ? "+\(overPar)" : overPar < 0 ? "−\(-overPar)" : "±0"
-        var lines = ["Played: \(stats.holes) holes · avg \(average) strokes",
-                     "Vs par: \(overParText)" + (stats.best.map { " · Best: \(scoreName(overPar: $0))" } ?? "")]
+        let best = stats.best.map { " · \(tr("Best", "Tốt nhất")): \(scoreName(overPar: $0))" } ?? ""
+        var lines = [tr("Played: \(stats.holes) holes · avg \(average) strokes",
+                        "Đã chơi: \(stats.holes) lỗ · TB \(average) gậy"),
+                     tr("Vs par: \(overParText)", "So với par: \(overParText)") + best]
         if stats.holesInOne > 0 { lines.append("Hole in one: \(stats.holesInOne)") }
         return lines
     }
 
     private func showMenu() {
         let menu = NSMenu()
-        for title in ["Current hole: par \(golfView.par) · \(golfView.strokes) strokes so far"] + statsLines {
+        for title in [tr("Current hole: par \(golfView.par) · \(golfView.strokes) strokes so far",
+                              "Lỗ hiện tại: par \(golfView.par) · đã đánh \(golfView.strokes) gậy")] + statsLines {
             menu.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
         }
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Mode", action: nil, keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: tr("Mode", "Chế độ"), action: nil, keyEquivalent: ""))
         for mode in GameMode.allCases {
             let item = NSMenuItem(title: mode.title, action: #selector(selectMode(_:)), keyEquivalent: "")
             item.target = self
@@ -709,15 +733,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.indentationLevel = 1
             menu.addItem(item)
         }
-        menu.addItem(NSMenuItem(title: "Tip: the right button switches roll ↔ loft; when lofting, hold + drag ↕ to adjust the angle",
+        menu.addItem(NSMenuItem(title: tr("Language", "Ngôn ngữ"), action: nil, keyEquivalent: ""))
+        for (index, language) in Language.allCases.enumerated() {
+            let item = NSMenuItem(title: language.title, action: #selector(selectLanguage(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.state = language == Language.current ? .on : .off
+            item.indentationLevel = 1
+            menu.addItem(item)
+        }
+        menu.addItem(NSMenuItem(title: tr("Tip: the right button switches roll ↔ loft; when lofting, hold + drag ↕ to adjust the angle",
+                                          "Mẹo: nút bên phải đổi lăn ↔ bổng; khi đánh bổng, giữ + kéo ↕ để chỉnh góc"),
                                 action: nil, keyEquivalent: ""))
         menu.addItem(.separator())
-        menu.addItem(withTitle: "New hole", action: #selector(newHole), keyEquivalent: "n").target = self
+        menu.addItem(withTitle: tr("New hole", "Lỗ mới"), action: #selector(newHole), keyEquivalent: "n").target = self
         if stats.holes > 0 {
-            menu.addItem(withTitle: "Reset \(golfView.mode.title) stats", action: #selector(resetStats),
+            menu.addItem(withTitle: tr("Reset \(golfView.mode.title) stats", "Xoá thống kê \(golfView.mode.title)"), action: #selector(resetStats),
                          keyEquivalent: "").target = self
         }
-        menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: tr("Quit", "Thoát"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
@@ -728,6 +762,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let mode = GameMode(rawValue: sender.tag), mode != golfView.mode else { return }
         UserDefaults.standard.set(mode.rawValue, forKey: modeKey)
         setMode(mode)
+    }
+
+    @objc private func selectLanguage(_ sender: NSMenuItem) {
+        Language.current = Language.allCases[sender.tag]
+        golfView.updateToolTip()
     }
 
     @objc private func newHole() { golfView.newHole() }

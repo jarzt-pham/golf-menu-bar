@@ -13,7 +13,9 @@ Written in Swift + AppKit in a single file, with no dependencies. The app is hid
 - If the ball **rolls over the hole slowly enough**, it drops in; too fast and it rolls past. The club then turns around automatically so you can hit it back.
 - Hitting it off the edge: **+1 stroke**, and the ball returns to where it was.
 - After holing out, a new hole is created at a random position.
-- **Right-click** (or Ctrl+click): view stats, change mode, play a new hole, quit the game.
+- **Right-click** (or Ctrl+click): view stats, change mode or language, play a new hole, quit the game.
+
+The game is available in **English** and **Tiếng Việt**. It starts in your system language and you can switch under **Language** in the right-click menu; the choice is remembered.
 
 ### Par and stats
 
